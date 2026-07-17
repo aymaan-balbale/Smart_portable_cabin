@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Smart Portable Cabin
 
 A full-stack single-page website for **Sameeruddun Khan's Smart Portable Cabin** business — a lead-generation and booking platform for portable/modular cabin units.
@@ -203,3 +204,6 @@ waitress-serve --port=5000 app:create_app
 ## License
 
 Private project — all rights reserved.
+=======
+# Smart_portable_cabin
+>>>>>>> b629108e6af425b498c45b38dcb6d70f2650a382

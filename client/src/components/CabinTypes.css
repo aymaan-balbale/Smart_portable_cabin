@@ -1,0 +1,114 @@
+/* ─── Cabin Types Section Styles ─── */
+
+.cabin-types {
+  background: var(--neutral-900);
+  color: var(--white);
+}
+
+.cabin-types .section-header h2 {
+  color: var(--white);
+}
+
+.cabin-types .section-header p {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.cabin-types .section-header h2::after {
+  background: linear-gradient(90deg, var(--accent), var(--primary-light));
+}
+
+.cabins-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-6);
+}
+
+.cabin-card {
+  background: var(--neutral-800);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  transition: all var(--transition-base);
+}
+
+.cabin-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.cabin-card-image {
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.cabin-card-icon {
+  font-size: 3.5rem;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.3));
+  transition: transform var(--transition-spring);
+}
+
+.cabin-card:hover .cabin-card-icon {
+  transform: scale(1.15) rotate(-5deg);
+}
+
+.cabin-card-badge {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  border-radius: var(--radius-full);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--white);
+}
+
+.cabin-card-body {
+  padding: var(--space-6);
+}
+
+.cabin-card-body h3 {
+  color: var(--white);
+  font-size: var(--fs-xl);
+  margin-bottom: var(--space-3);
+}
+
+.cabin-card-body p {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  margin-bottom: var(--space-5);
+}
+
+.cabin-features-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.cabin-features-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.cabin-enquire-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .cabins-grid {
+    grid-template-columns: 1fr;
+  }
+}

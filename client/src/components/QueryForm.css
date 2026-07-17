@@ -1,0 +1,149 @@
+/* ─── Query / Contact Form Section Styles ─── */
+
+.query-section {
+  background: var(--neutral-50);
+}
+
+.query-layout {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: var(--space-8);
+  align-items: start;
+}
+
+/* Form */
+.query-form-wrapper {
+  background: var(--white);
+  border-radius: var(--radius-xl);
+  padding: var(--space-10);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--neutral-200);
+}
+
+.query-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-5);
+}
+
+.query-submit-btn {
+  width: 100%;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+/* Success state */
+.query-success {
+  text-align: center;
+  padding: var(--space-10) var(--space-4);
+}
+
+.query-success-icon {
+  margin-bottom: var(--space-6);
+}
+
+.query-success h3 {
+  font-size: var(--fs-2xl);
+  margin-bottom: var(--space-3);
+}
+
+.query-success p {
+  color: var(--neutral-600);
+  margin-bottom: var(--space-8);
+}
+
+/* Sidebar */
+.query-contact-card {
+  background: linear-gradient(135deg, var(--neutral-900), var(--neutral-800));
+  border-radius: var(--radius-xl);
+  padding: var(--space-8);
+  color: var(--white);
+  position: sticky;
+  top: calc(var(--nav-height) + var(--space-6));
+}
+
+.query-contact-card h3 {
+  color: var(--white);
+  font-size: var(--fs-xl);
+  margin-bottom: var(--space-2);
+}
+
+.query-contact-card > p {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: var(--fs-sm);
+  margin-bottom: var(--space-8);
+}
+
+.contact-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.contact-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.contact-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-md);
+  color: var(--accent);
+}
+
+.contact-icon-whatsapp {
+  color: #25D366;
+}
+
+.contact-label {
+  display: block;
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: var(--space-1);
+}
+
+.contact-value {
+  font-size: var(--fs-sm);
+  color: rgba(255, 255, 255, 0.85);
+  word-break: break-all;
+}
+
+.contact-whatsapp-link {
+  color: #25D366 !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.contact-whatsapp-link:hover {
+  color: #20BA5C !important;
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .query-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .query-contact-card {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .query-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .query-form-wrapper {
+    padding: var(--space-6);
+  }
+}

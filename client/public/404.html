@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Smart Portable Cabin</title>
+    <!--
+      GitHub Pages SPA redirect hack:
+      GitHub Pages doesn't support single-page app routing — any path
+      other than /index.html returns a 404. This file catches those 404s
+      and redirects to the root, preserving the path as a query param.
+      The main index.html's script will then restore the correct URL.
+
+      Since this project is a single-page scroll site (no client-side
+      routing), this is mostly a safety net for bookmarked hash links.
+    -->
+    <script>
+      // Redirect to index.html preserving the path
+      var pathSegmentsToKeep = 1; // for project pages (e.g., /Smart_portable_cabin/)
+      var l = window.location;
+      l.replace(
+        l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
+        l.pathname.split('/').slice(0, 1 + pathSegmentsToKeep).join('/') + '/' +
+        '?/' + l.pathname.slice(1).split('/').slice(pathSegmentsToKeep).join('/').replace(/&/g, '~and~') +
+        (l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '') +
+        l.hash
+      );
+    </script>
+  </head>
+  <body></body>
+</html>

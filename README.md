@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Smart Portable Cabin
 
 A full-stack single-page website for **Sameeruddun Khan's Smart Portable Cabin** business — a lead-generation and booking platform for portable/modular cabin units.
@@ -31,6 +30,7 @@ Smart_portable_cabin/
 │   ├── utils.py                # Booking reference ID generator
 │   ├── config.py               # Configuration (env vars)
 │   ├── seed.py                 # Admin account seeder
+│   ├── migrate_db.py           # Database migration script
 │   └── requirements.txt        # Python dependencies
 │
 ├── .env.example                # Environment variable template
@@ -106,6 +106,7 @@ The frontend runs on `http://localhost:3000`.
 | POST   | `/api/auth/signup`  | Register a new user  |
 | POST   | `/api/auth/login`   | Login (returns JWT)  |
 | POST   | `/api/queries`      | Submit contact form  |
+| GET    | `/api/availability` | Check cabin availability |
 | GET    | `/api/health`       | Health check         |
 
 ### Authenticated (User)
@@ -122,6 +123,10 @@ The frontend runs on `http://localhost:3000`.
 | PATCH  | `/api/admin/bookings/:id`   | Update booking status |
 | GET    | `/api/admin/queries`        | List all queries      |
 | PATCH  | `/api/admin/queries/:id`    | Update query status   |
+| GET    | `/api/admin/stats/summary`  | Get KPI summary       |
+| GET    | `/api/admin/stats/bookings-by-month` | Monthly trend |
+| GET    | `/api/admin/stats/bookings-by-cabin-type` | Cabin breakdown |
+| GET    | `/api/admin/stats/recent-activity` | Activity feed |
 
 ---
 
@@ -190,12 +195,13 @@ waitress-serve --port=5000 app:create_app
 - ✅ Gallery with category filter + lightbox
 - ✅ Query form with validation + duplicate submission guard
 - ✅ JWT authentication (login/signup)
-- ✅ Booking system with reference IDs (SPC-XXXXX)
+- ✅ Booking system with reference IDs (SPC-XXXXX) and conflict checking
 - ✅ Booking status workflow (Pending → Confirmed → Completed/Cancelled)
 - ✅ Query status lifecycle (New → Contacted → Closed)
-- ✅ Admin panel with search/filter and status management
+- ✅ Admin panel with search/filter, pagination, and status management
+- ✅ Admin dashboard with charts and KPIs
+- ✅ Calendar booking view with date-range selection
 - ✅ Email notifications for bookings and queries
-- ✅ Slot conflict detection
 - ✅ Rate limiting on public endpoints
 - ✅ Password hashing with bcrypt
 
@@ -204,6 +210,3 @@ waitress-serve --port=5000 app:create_app
 ## License
 
 Private project — all rights reserved.
-=======
-# Smart_portable_cabin
->>>>>>> b629108e6af425b498c45b38dcb6d70f2650a382

@@ -2,15 +2,8 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { getUserBookings, createBooking } from '../utils/api';
+import BookingCalendar from './BookingCalendar';
 import './UserPanel.css';
-
-const CABIN_OPTIONS = [
-  { value: '', label: 'Select Cabin Type' },
-  { value: 'Office Cabin', label: 'Office Cabin' },
-  { value: 'Security Cabin', label: 'Security Cabin' },
-  { value: 'Toilet Cabin', label: 'Toilet Cabin' },
-  { value: 'Site Cabin', label: 'Site Cabin' },
-];
 
 const STATUS_BADGE_CLASS = {
   Pending: 'badge-pending',
@@ -24,7 +17,10 @@ export default function UserPanel() {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ cabin_type: '', date: '', time: '', purpose: '' });
+
+  // Booking form state — now driven by the calendar
+  const [calSelection, setCalSelection] = useState(null); // { cabin_type, start_date, end_date }
+  const [form, setForm] = useState({ time: '', purpose: '' });
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState({ type: '', text: '' });
@@ -48,41 +44,55 @@ export default function UserPanel() {
     if (formErrors[name]) setFormErrors(prev => ({ ...prev, [name]: '' }));
   };
 
+  const handleCalDateSelect = (selection) => {
+    setCalSelection(selection);
+    setFormMsg({ type: '', text: '' });
+  };
+
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
-    const errs = {};
-    if (!form.cabin_type) errs.cabin_type = 'Required';
-    if (!form.date) errs.date = 'Required';
-    if (!form.time) errs.time = 'Required';
-    if (Object.keys(errs).length) {
-      setFormErrors(errs);
+
+    if (!calSelection) {
+      setFormMsg({ type: 'error', text: 'Please select dates on the calendar above.' });
       return;
     }
 
     setSubmitting(true);
     setFormMsg({ type: '', text: '' });
     try {
-      const data = await createBooking(form);
+      const data = await createBooking({
+        cabin_type: calSelection.cabin_type,
+        start_date: calSelection.start_date,
+        end_date: calSelection.end_date,
+        time: form.time || undefined,
+        purpose: form.purpose || undefined,
+      });
       setFormMsg({
         type: 'success',
-        text: `Booking created! Reference: ${data.booking.reference_id}${data.warning ? ' — ' + data.warning : ''}`,
+        text: `Booking created! Reference: ${data.booking.reference_id}`,
       });
-      setForm({ cabin_type: '', date: '', time: '', purpose: '' });
+      setCalSelection(null);
+      setForm({ time: '', purpose: '' });
       fetchBookings();
     } catch (err) {
-      setFormMsg({
-        type: 'error',
-        text: err.data?.errors?.join(', ') || 'Failed to create booking.',
-      });
+      const errorText = err.data?.errors?.join(', ') || 'Failed to create booking.';
+      setFormMsg({ type: 'error', text: errorText });
+
+      // If it's a 409 conflict, the calendar will refresh availability
+      // on next render since the cabin type hasn't changed
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Get tomorrow's date as min for date picker
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const minDate = tomorrow.toISOString().split('T')[0];
+  // Format date range for display
+  const formatDateRange = (b) => {
+    if (!b.start_date) return b.date || '—';
+    if (b.end_date && b.end_date !== b.start_date) {
+      return `${b.start_date} → ${b.end_date}`;
+    }
+    return b.start_date;
+  };
 
   return (
     <div className="user-panel">
@@ -93,7 +103,7 @@ export default function UserPanel() {
         </div>
         <div className="user-panel-actions">
           <button className="btn btn-accent btn-sm" onClick={() => setShowForm(!showForm)}>
-            {showForm ? 'Close Form' : '+ New Booking'}
+            {showForm ? 'Close' : '+ New Booking'}
           </button>
           <button className="btn btn-ghost btn-sm" onClick={logout}>Logout</button>
         </div>
@@ -108,45 +118,63 @@ export default function UserPanel() {
         </div>
       </div>
 
-      {/* New Booking Form */}
+      {/* New Booking Flow */}
       {showForm && (
         <div className="booking-form-card">
           <h3>Request New Booking</h3>
-          <form onSubmit={handleBookingSubmit}>
-            <div className="booking-form-grid">
-              <div className="form-group">
-                <label htmlFor="booking-cabin">Cabin Type *</label>
-                <select id="booking-cabin" name="cabin_type" className={`form-control ${formErrors.cabin_type ? 'error' : ''}`}
-                  value={form.cabin_type} onChange={handleChange}>
-                  {CABIN_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
+          <p className="text-muted" style={{ marginBottom: 'var(--space-4)' }}>
+            Select a cabin type and choose available dates on the calendar below.
+          </p>
+
+          {/* Calendar with availability */}
+          <BookingCalendar onDateSelect={handleCalDateSelect} />
+
+          {/* Additional fields + submit */}
+          {calSelection && (
+            <form onSubmit={handleBookingSubmit} className="cal-booking-form">
+              <div className="cal-booking-summary">
+                <div className="cal-booking-detail">
+                  <span className="booking-detail-label">Cabin</span>
+                  <strong>{calSelection.cabin_type}</strong>
+                </div>
+                <div className="cal-booking-detail">
+                  <span className="booking-detail-label">Dates</span>
+                  <strong>
+                    {calSelection.start_date}
+                    {calSelection.end_date !== calSelection.start_date && ` → ${calSelection.end_date}`}
+                  </strong>
+                </div>
               </div>
-              <div className="form-group">
-                <label htmlFor="booking-date">Preferred Date *</label>
-                <input id="booking-date" name="date" type="date" min={minDate}
-                  className={`form-control ${formErrors.date ? 'error' : ''}`}
-                  value={form.date} onChange={handleChange} />
+
+              <div className="booking-form-grid">
+                <div className="form-group">
+                  <label htmlFor="booking-time">Preferred Time (optional)</label>
+                  <input id="booking-time" name="time" type="time"
+                    className="form-control"
+                    value={form.time} onChange={handleChange} />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="booking-purpose">Purpose (optional)</label>
+                  <input id="booking-purpose" name="purpose" type="text"
+                    className="form-control" placeholder="e.g., Site inspection"
+                    value={form.purpose} onChange={handleChange} />
+                </div>
               </div>
-              <div className="form-group">
-                <label htmlFor="booking-time">Preferred Time *</label>
-                <input id="booking-time" name="time" type="time"
-                  className={`form-control ${formErrors.time ? 'error' : ''}`}
-                  value={form.time} onChange={handleChange} />
-              </div>
-              <div className="form-group">
-                <label htmlFor="booking-purpose">Purpose</label>
-                <input id="booking-purpose" name="purpose" type="text"
-                  className="form-control" placeholder="e.g., Site inspection"
-                  value={form.purpose} onChange={handleChange} />
-              </div>
-            </div>
-            {formMsg.text && (
-              <div className={`booking-form-msg ${formMsg.type}`}>{formMsg.text}</div>
-            )}
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              {submitting ? 'Submitting...' : 'Request Booking'}
-            </button>
-          </form>
+
+              {formMsg.text && (
+                <div className={`booking-form-msg ${formMsg.type}`}>{formMsg.text}</div>
+              )}
+
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting ? 'Submitting...' : 'Confirm Booking'}
+              </button>
+            </form>
+          )}
+
+          {/* Error message when no dates selected */}
+          {!calSelection && formMsg.text && (
+            <div className={`booking-form-msg ${formMsg.type}`}>{formMsg.text}</div>
+          )}
         </div>
       )}
 
@@ -159,7 +187,7 @@ export default function UserPanel() {
           </div>
         ) : bookings.length === 0 ? (
           <div className="bookings-empty">
-            <p>No bookings yet. Click "New Booking" to get started.</p>
+            <p>No bookings yet. Click "+ New Booking" to get started.</p>
           </div>
         ) : (
           <div className="bookings-list">
@@ -175,19 +203,27 @@ export default function UserPanel() {
                     <span>{b.cabin_type}</span>
                   </div>
                   <div className="booking-detail">
-                    <span className="booking-detail-label">Date</span>
-                    <span>{b.date}</span>
+                    <span className="booking-detail-label">Dates</span>
+                    <span>{formatDateRange(b)}</span>
                   </div>
-                  <div className="booking-detail">
-                    <span className="booking-detail-label">Time</span>
-                    <span>{b.time}</span>
-                  </div>
+                  {b.time && (
+                    <div className="booking-detail">
+                      <span className="booking-detail-label">Time</span>
+                      <span>{b.time}</span>
+                    </div>
+                  )}
                   {b.purpose && (
                     <div className="booking-detail">
                       <span className="booking-detail-label">Purpose</span>
                       <span>{b.purpose}</span>
                     </div>
                   )}
+                  <div className="booking-detail">
+                    <span className="booking-detail-label">Payment</span>
+                    <span className={`badge badge-${b.payment_status === 'Paid' ? 'confirmed' : 'pending'}`} style={{fontSize:'var(--fs-xs)'}}>
+                      {b.payment_status || 'Pending'}
+                    </span>
+                  </div>
                 </div>
                 <div className="booking-card-footer">
                   <span className="text-muted" style={{ fontSize: 'var(--fs-xs)' }}>

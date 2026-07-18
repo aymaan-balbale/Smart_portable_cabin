@@ -1,11 +1,13 @@
 # Smart Portable Cabin — Main Flask Application
 import re
-from datetime import datetime, timezone, timedelta
+import calendar
+from datetime import datetime, timezone, timedelta, date
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from sqlalchemy import func, case, or_
 
 from config import Config
 from models import db, User, Booking, Query
@@ -187,6 +189,65 @@ def create_app():
         }), 201
 
     # ──────────────────────────────────────
+    # AVAILABILITY (public — customers check open slots)
+    # ──────────────────────────────────────
+
+    @app.route('/api/availability', methods=['GET'])
+    def get_availability():
+        """Return per-day availability status for a cabin type in a given month.
+
+        Query params:
+            cabin_type (required): e.g., "Office Cabin"
+            month (required): YYYY-MM format
+
+        Response: { days: { "2026-07-01": "available", "2026-07-02": "booked", ... } }
+        Statuses: "available", "booked" (Confirmed), "pending" (Pending)
+        """
+        cabin_type = request.args.get('cabin_type', '').strip()
+        month_str = request.args.get('month', '').strip()
+
+        if not cabin_type:
+            return jsonify({'error': 'cabin_type is required'}), 400
+        if not month_str or not re.match(r'^\d{4}-\d{2}$', month_str):
+            return jsonify({'error': 'month must be in YYYY-MM format'}), 400
+
+        try:
+            year, month = int(month_str[:4]), int(month_str[5:7])
+            _, last_day = calendar.monthrange(year, month)
+        except (ValueError, IndexError):
+            return jsonify({'error': 'Invalid month'}), 400
+
+        month_start = date(year, month, 1)
+        month_end = date(year, month, last_day)
+
+        # Find all bookings that overlap this month for this cabin type
+        overlapping = Booking.query.filter(
+            Booking.cabin_type == cabin_type,
+            Booking.status.in_(['Pending', 'Confirmed']),
+            Booking.start_date <= month_end,
+            Booking.end_date >= month_start,
+        ).all()
+
+        # Build day-by-day status map
+        days = {}
+        for day_num in range(1, last_day + 1):
+            current_day = date(year, month, day_num)
+            day_status = 'available'
+
+            for booking in overlapping:
+                if booking.start_date <= current_day <= booking.end_date:
+                    if booking.status == 'Confirmed':
+                        day_status = 'booked'
+                        break  # Confirmed takes priority
+                    elif booking.status == 'Pending':
+                        day_status = 'pending'
+                        # Don't break — a Confirmed booking on the same day should override
+
+            days[current_day.isoformat()] = day_status
+
+        return jsonify({'days': days, 'cabin_type': cabin_type, 'month': month_str})
+
+    # ──────────────────────────────────────
     # USER ROUTES (authenticated)
     # ──────────────────────────────────────
 
@@ -209,7 +270,8 @@ def create_app():
     def create_booking(user):
         data = request.get_json() or {}
         cabin_type = (data.get('cabin_type') or '').strip()
-        date_str = (data.get('date') or '').strip()
+        start_date_str = (data.get('start_date') or data.get('date') or '').strip()
+        end_date_str = (data.get('end_date') or '').strip()
         time_str = (data.get('time') or '').strip()
         purpose = (data.get('purpose') or '').strip()
 
@@ -217,61 +279,95 @@ def create_app():
         errors = []
         if not cabin_type:
             errors.append('Cabin type is required')
-        if not date_str:
-            errors.append('Date is required')
-        if not time_str:
-            errors.append('Time is required')
+        if not start_date_str:
+            errors.append('Start date is required')
         if errors:
             return jsonify({'errors': errors}), 400
 
-        # Parse date and time
+        # Parse dates
         try:
-            booking_date = datetime.strptime(date_str, '%Y-%m-%d').date()
+            booking_start = datetime.strptime(start_date_str, '%Y-%m-%d').date()
         except ValueError:
-            return jsonify({'errors': ['Invalid date format (expected YYYY-MM-DD)']}), 400
-        try:
-            booking_time = datetime.strptime(time_str, '%H:%M').time()
-        except ValueError:
-            return jsonify({'errors': ['Invalid time format (expected HH:MM)']}), 400
+            return jsonify({'errors': ['Invalid start date format (expected YYYY-MM-DD)']}), 400
 
-        # Check if date is not in the past
-        if booking_date < datetime.now().date():
-            return jsonify({'errors': ['Cannot book a date in the past']}), 400
+        if end_date_str:
+            try:
+                booking_end = datetime.strptime(end_date_str, '%Y-%m-%d').date()
+            except ValueError:
+                return jsonify({'errors': ['Invalid end date format (expected YYYY-MM-DD)']}), 400
+        else:
+            booking_end = booking_start  # Single-day booking
 
-        # Slot conflict check (soft — warns but doesn't block)
+        if booking_end < booking_start:
+            return jsonify({'errors': ['End date cannot be before start date']}), 400
+
+        # Check if dates are not in the past
+        if booking_start < datetime.now().date():
+            return jsonify({'errors': ['Cannot book dates in the past']}), 400
+
+        # Max booking duration guard (30 days)
+        if (booking_end - booking_start).days > 30:
+            return jsonify({'errors': ['Booking duration cannot exceed 30 days']}), 400
+
+        # Parse time (optional)
+        booking_time = None
+        if time_str:
+            try:
+                booking_time = datetime.strptime(time_str, '%H:%M').time()
+            except ValueError:
+                return jsonify({'errors': ['Invalid time format (expected HH:MM)']}), 400
+
+        # ── HARD CONFLICT CHECK ──
+        # Reject if any active booking overlaps this date range for this cabin type.
+        # Uses the interval overlap formula: A.start <= B.end AND A.end >= B.start
         conflict = Booking.query.filter(
-            Booking.date == booking_date,
-            Booking.time == booking_time,
+            Booking.cabin_type == cabin_type,
             Booking.status.in_(['Pending', 'Confirmed']),
+            Booking.start_date <= booking_end,
+            Booking.end_date >= booking_start,
         ).first()
-        slot_warning = None
-        if conflict:
-            slot_warning = (
-                f"Note: Another booking exists for {date_str} at {time_str}. "
-                f"Your request is still submitted — we'll coordinate timing."
-            )
 
-        # Duplicate submission guard (same user, same date/time within 10 minutes)
+        if conflict:
+            conflict_range = conflict.start_date.isoformat()
+            if conflict.end_date != conflict.start_date:
+                conflict_range += f" to {conflict.end_date.isoformat()}"
+            return jsonify({
+                'errors': [
+                    f'Date range conflicts with an existing {conflict.status.lower()} booking '
+                    f'({conflict_range}, {conflict.cabin_type}). '
+                    f'Please choose different dates.'
+                ],
+                'conflict': {
+                    'start_date': conflict.start_date.isoformat(),
+                    'end_date': conflict.end_date.isoformat(),
+                    'status': conflict.status,
+                },
+            }), 409
+
+        # Duplicate submission guard (same user, same dates within 10 minutes)
         ten_mins_ago = datetime.now(timezone.utc) - timedelta(minutes=10)
         duplicate = Booking.query.filter(
             Booking.user_id == user.id,
-            Booking.date == booking_date,
-            Booking.time == booking_time,
+            Booking.start_date == booking_start,
+            Booking.end_date == booking_end,
+            Booking.cabin_type == cabin_type,
             Booking.created_at >= ten_mins_ago,
         ).first()
         if duplicate:
             return jsonify({
-                'message': 'You already have a booking request for this slot.',
+                'message': 'You already have a booking request for these dates.',
                 'booking': duplicate.to_dict(),
                 'duplicate': True,
             }), 200
 
+        # Create booking
         reference_id = generate_reference_id()
         booking = Booking(
             reference_id=reference_id,
             user_id=user.id,
             cabin_type=cabin_type,
-            date=booking_date,
+            start_date=booking_start,
+            end_date=booking_end,
             time=booking_time,
             purpose=purpose,
         )
@@ -283,14 +379,10 @@ def create_app():
         # Send confirmation emails
         send_booking_confirmation(booking_dict, user.email, user.name)
 
-        response = {
+        return jsonify({
             'message': 'Booking created successfully!',
             'booking': booking_dict,
-        }
-        if slot_warning:
-            response['warning'] = slot_warning
-
-        return jsonify(response), 201
+        }), 201
 
     # ──────────────────────────────────────
     # ADMIN ROUTES
@@ -301,25 +393,48 @@ def create_app():
     def admin_get_bookings(user):
         query = Booking.query
 
-        # Filters
-        status = request.args.get('status')
+        # ── Filters ──
+        # Multi-status: ?status=Pending,Confirmed
+        status = request.args.get('status', '').strip()
         if status:
-            query = query.filter(Booking.status == status)
+            status_list = [s.strip() for s in status.split(',') if s.strip()]
+            if len(status_list) == 1:
+                query = query.filter(Booking.status == status_list[0])
+            elif status_list:
+                query = query.filter(Booking.status.in_(status_list))
 
+        # Cabin type: ?cabin_type=Office Cabin,Site Cabin
+        cabin_type = request.args.get('cabin_type', '').strip()
+        if cabin_type:
+            types = [t.strip() for t in cabin_type.split(',') if t.strip()]
+            if len(types) == 1:
+                query = query.filter(Booking.cabin_type == types[0])
+            elif types:
+                query = query.filter(Booking.cabin_type.in_(types))
+
+        # Payment status
+        payment_status = request.args.get('payment_status', '').strip()
+        if payment_status:
+            ps_list = [p.strip() for p in payment_status.split(',') if p.strip()]
+            if ps_list:
+                query = query.filter(Booking.payment_status.in_(ps_list))
+
+        # Date range
         date_from = request.args.get('date_from')
         if date_from:
             try:
-                query = query.filter(Booking.date >= datetime.strptime(date_from, '%Y-%m-%d').date())
+                query = query.filter(Booking.start_date >= datetime.strptime(date_from, '%Y-%m-%d').date())
             except ValueError:
                 pass
 
         date_to = request.args.get('date_to')
         if date_to:
             try:
-                query = query.filter(Booking.date <= datetime.strptime(date_to, '%Y-%m-%d').date())
+                query = query.filter(Booking.start_date <= datetime.strptime(date_to, '%Y-%m-%d').date())
             except ValueError:
                 pass
 
+        # Search (free-text across multiple fields)
         search = request.args.get('search', '').strip()
         if search:
             query = query.join(User).filter(
@@ -329,8 +444,40 @@ def create_app():
                 (Booking.reference_id.ilike(f'%{search}%'))
             )
 
-        bookings = query.order_by(Booking.created_at.desc()).all()
-        return jsonify({'bookings': [b.to_dict() for b in bookings]})
+        # ── Sorting ──
+        sort_by = request.args.get('sort_by', 'created_at').strip()
+        sort_order = request.args.get('sort_order', 'desc').strip().lower()
+
+        sort_columns = {
+            'reference_id': Booking.reference_id,
+            'start_date': Booking.start_date,
+            'date': Booking.start_date,
+            'status': Booking.status,
+            'cabin_type': Booking.cabin_type,
+            'created_at': Booking.created_at,
+        }
+        sort_col = sort_columns.get(sort_by, Booking.created_at)
+        if sort_order == 'asc':
+            query = query.order_by(sort_col.asc())
+        else:
+            query = query.order_by(sort_col.desc())
+
+        # ── Pagination ──
+        page = request.args.get('page', 1, type=int)
+        page_size = request.args.get('page_size', 50, type=int)
+        page_size = min(page_size, 100)  # Cap at 100
+
+        total = query.count()
+        pages = (total + page_size - 1) // page_size  # ceil division
+        bookings = query.offset((page - 1) * page_size).limit(page_size).all()
+
+        return jsonify({
+            'bookings': [b.to_dict() for b in bookings],
+            'total': total,
+            'page': page,
+            'page_size': page_size,
+            'pages': pages,
+        })
 
     @app.route('/api/admin/bookings/<int:booking_id>', methods=['PATCH'])
     @admin_required
@@ -340,18 +487,29 @@ def create_app():
             return jsonify({'error': 'Booking not found'}), 404
 
         data = request.get_json() or {}
-        new_status = data.get('status')
-        valid_statuses = ['Pending', 'Confirmed', 'Completed', 'Cancelled']
-        if new_status not in valid_statuses:
-            return jsonify({'error': f'Invalid status. Must be one of: {valid_statuses}'}), 400
 
-        old_status = booking.status
-        booking.status = new_status
-        booking.status_updated_at = datetime.now(timezone.utc)
+        # Status update
+        new_status = data.get('status')
+        if new_status:
+            valid_statuses = ['Pending', 'Confirmed', 'Completed', 'Cancelled']
+            if new_status not in valid_statuses:
+                return jsonify({'error': f'Invalid status. Must be one of: {valid_statuses}'}), 400
+            old_status = booking.status
+            booking.status = new_status
+            booking.status_updated_at = datetime.now(timezone.utc)
+
+        # Payment status update
+        new_payment = data.get('payment_status')
+        if new_payment:
+            valid_payment = ['Pending', 'Paid']
+            if new_payment not in valid_payment:
+                return jsonify({'error': f'Invalid payment status. Must be one of: {valid_payment}'}), 400
+            booking.payment_status = new_payment
+
         db.session.commit()
 
         # Notify customer of status change
-        if old_status != new_status:
+        if new_status and old_status != new_status:
             send_booking_status_update(
                 booking.to_dict(),
                 booking.user.email,
@@ -359,7 +517,7 @@ def create_app():
             )
 
         return jsonify({
-            'message': f'Booking status updated to {new_status}',
+            'message': 'Booking updated successfully',
             'booking': booking.to_dict(),
         })
 
@@ -368,11 +526,16 @@ def create_app():
     def admin_get_queries(user):
         query = Query.query
 
-        # Filters
-        status = request.args.get('status')
+        # Multi-status filter
+        status = request.args.get('status', '').strip()
         if status:
-            query = query.filter(Query.status == status)
+            status_list = [s.strip() for s in status.split(',') if s.strip()]
+            if len(status_list) == 1:
+                query = query.filter(Query.status == status_list[0])
+            elif status_list:
+                query = query.filter(Query.status.in_(status_list))
 
+        # Date range (on created_at)
         date_from = request.args.get('date_from')
         if date_from:
             try:
@@ -391,6 +554,7 @@ def create_app():
             except ValueError:
                 pass
 
+        # Search
         search = request.args.get('search', '').strip()
         if search:
             query = query.filter(
@@ -399,8 +563,37 @@ def create_app():
                 (Query.phone.ilike(f'%{search}%'))
             )
 
-        queries = query.order_by(Query.created_at.desc()).all()
-        return jsonify({'queries': [q.to_dict() for q in queries]})
+        # Sorting
+        sort_by = request.args.get('sort_by', 'created_at').strip()
+        sort_order = request.args.get('sort_order', 'desc').strip().lower()
+
+        sort_columns = {
+            'name': Query.name,
+            'status': Query.status,
+            'created_at': Query.created_at,
+        }
+        sort_col = sort_columns.get(sort_by, Query.created_at)
+        if sort_order == 'asc':
+            query = query.order_by(sort_col.asc())
+        else:
+            query = query.order_by(sort_col.desc())
+
+        # Pagination
+        page = request.args.get('page', 1, type=int)
+        page_size = request.args.get('page_size', 50, type=int)
+        page_size = min(page_size, 100)
+
+        total = query.count()
+        pages = (total + page_size - 1) // page_size
+        queries = query.offset((page - 1) * page_size).limit(page_size).all()
+
+        return jsonify({
+            'queries': [q.to_dict() for q in queries],
+            'total': total,
+            'page': page,
+            'page_size': page_size,
+            'pages': pages,
+        })
 
     @app.route('/api/admin/queries/<int:query_id>', methods=['PATCH'])
     @admin_required
@@ -424,6 +617,157 @@ def create_app():
         })
 
     # ──────────────────────────────────────
+    # ADMIN STATS / ANALYTICS
+    # ──────────────────────────────────────
+
+    @app.route('/api/admin/stats/summary', methods=['GET'])
+    @admin_required
+    def admin_stats_summary(user):
+        """Return summary KPI statistics."""
+        total_bookings = Booking.query.count()
+        pending = Booking.query.filter_by(status='Pending').count()
+        confirmed = Booking.query.filter_by(status='Confirmed').count()
+        completed = Booking.query.filter_by(status='Completed').count()
+        cancelled = Booking.query.filter_by(status='Cancelled').count()
+        payment_pending = Booking.query.filter_by(payment_status='Pending').count()
+        payment_paid = Booking.query.filter_by(payment_status='Paid').count()
+        total_queries = Query.query.count()
+        new_queries = Query.query.filter_by(status='New').count()
+        total_users = User.query.filter_by(is_admin=False).count()
+
+        return jsonify({
+            'total_bookings': total_bookings,
+            'pending_bookings': pending,
+            'confirmed_bookings': confirmed,
+            'completed_bookings': completed,
+            'cancelled_bookings': cancelled,
+            'payment_pending': payment_pending,
+            'payment_paid': payment_paid,
+            'total_queries': total_queries,
+            'new_queries': new_queries,
+            'total_users': total_users,
+            'revenue_note': (
+                'Monetary revenue tracking is not available. '
+                'No pricing data exists in the system. '
+                'Payment status shows Pending vs Paid counts only.'
+            ),
+        })
+
+    @app.route('/api/admin/stats/bookings-by-month', methods=['GET'])
+    @admin_required
+    def admin_stats_by_month(user):
+        """Return booking counts grouped by month for the trailing 6 months."""
+        six_months_ago = (datetime.now().date().replace(day=1) - timedelta(days=180)).replace(day=1)
+
+        results = db.session.query(
+            func.strftime('%Y-%m', Booking.start_date).label('month'),
+            func.count(Booking.id).label('count'),
+        ).filter(
+            Booking.start_date >= six_months_ago,
+        ).group_by(
+            func.strftime('%Y-%m', Booking.start_date)
+        ).order_by(
+            func.strftime('%Y-%m', Booking.start_date)
+        ).all()
+
+        return jsonify({
+            'months': [{'month': r.month, 'count': r.count} for r in results],
+        })
+
+    @app.route('/api/admin/stats/bookings-by-cabin-type', methods=['GET'])
+    @admin_required
+    def admin_stats_by_cabin_type(user):
+        """Return booking counts grouped by cabin type."""
+        total = Booking.query.count()
+        results = db.session.query(
+            Booking.cabin_type,
+            func.count(Booking.id).label('count'),
+        ).group_by(Booking.cabin_type).order_by(func.count(Booking.id).desc()).all()
+
+        data = []
+        for r in results:
+            percentage = round((r.count / total) * 100, 1) if total > 0 else 0
+            data.append({
+                'cabin_type': r.cabin_type,
+                'count': r.count,
+                'percentage': percentage,
+            })
+
+        return jsonify({'cabin_types': data, 'total': total})
+
+    @app.route('/api/admin/stats/recent-activity', methods=['GET'])
+    @admin_required
+    def admin_stats_recent_activity(user):
+        """Return the last 20 events derived from existing timestamps.
+
+        Combines:
+        - Bookings created
+        - Bookings with status changes (status_updated_at != created_at)
+        - Queries created
+        - Users registered
+        """
+        now = datetime.now(timezone.utc)
+        events = []
+
+        # Recent bookings created
+        recent_bookings = Booking.query.order_by(
+            Booking.created_at.desc()
+        ).limit(15).all()
+
+        for b in recent_bookings:
+            events.append({
+                'type': 'booking_created',
+                'icon': 'calendar',
+                'description': f'{b.user.name} booked {b.cabin_type} ({b.reference_id})',
+                'timestamp': b.created_at.isoformat() if b.created_at else None,
+                'time_ago': _time_ago(b.created_at, now),
+            })
+            # If status was updated after creation, add a status change event
+            if (b.status_updated_at and b.created_at and
+                    b.status_updated_at > b.created_at + timedelta(seconds=5)):
+                events.append({
+                    'type': 'status_changed',
+                    'icon': 'refresh',
+                    'description': f'{b.reference_id} status changed to {b.status}',
+                    'timestamp': b.status_updated_at.isoformat(),
+                    'time_ago': _time_ago(b.status_updated_at, now),
+                })
+
+        # Recent queries
+        recent_queries = Query.query.order_by(
+            Query.created_at.desc()
+        ).limit(10).all()
+
+        for q in recent_queries:
+            events.append({
+                'type': 'query_submitted',
+                'icon': 'message',
+                'description': f'{q.name} submitted a query about {q.cabin_type or "general"}',
+                'timestamp': q.created_at.isoformat() if q.created_at else None,
+                'time_ago': _time_ago(q.created_at, now),
+            })
+
+        # Recent user registrations
+        recent_users = User.query.filter_by(is_admin=False).order_by(
+            User.created_at.desc()
+        ).limit(5).all()
+
+        for u in recent_users:
+            events.append({
+                'type': 'user_registered',
+                'icon': 'user',
+                'description': f'{u.name} created an account',
+                'timestamp': u.created_at.isoformat() if u.created_at else None,
+                'time_ago': _time_ago(u.created_at, now),
+            })
+
+        # Sort all events by timestamp descending, take top 20
+        events.sort(key=lambda e: e.get('timestamp') or '', reverse=True)
+        events = events[:20]
+
+        return jsonify({'events': events})
+
+    # ──────────────────────────────────────
     # HEALTH CHECK
     # ──────────────────────────────────────
 
@@ -432,6 +776,31 @@ def create_app():
         return jsonify({'status': 'ok', 'message': 'Smart Portable Cabin API is running'})
 
     return app
+
+
+def _time_ago(dt, now=None):
+    """Return a human-readable 'time ago' string."""
+    if not dt:
+        return ''
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    diff = now - dt
+    seconds = int(diff.total_seconds())
+    if seconds < 60:
+        return 'just now'
+    minutes = seconds // 60
+    if minutes < 60:
+        return f'{minutes}m ago'
+    hours = minutes // 60
+    if hours < 24:
+        return f'{hours}h ago'
+    days = hours // 24
+    if days < 30:
+        return f'{days}d ago'
+    months = days // 30
+    return f'{months}mo ago'
 
 
 if __name__ == '__main__':

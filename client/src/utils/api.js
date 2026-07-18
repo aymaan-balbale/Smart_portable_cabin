@@ -14,9 +14,6 @@ async function fetchWithAuth(url, options = {}) {
   const token = localStorage.getItem('spc_token');
   const headers = {
     'Content-Type': 'application/json',
-    // Required for ngrok free tier — without this, ngrok returns an HTML
-    // interstitial page instead of proxying the request to Flask, breaking
-    // every API call with a JSON parse error.
     'ngrok-skip-browser-warning': 'true',
     ...options.headers,
   };
@@ -57,6 +54,12 @@ export async function submitQuery(queryData) {
   });
 }
 
+// ─── Availability (public) ───
+export async function getAvailability(cabinType, month) {
+  const params = new URLSearchParams({ cabin_type: cabinType, month });
+  return fetchWithAuth(`/availability?${params.toString()}`);
+}
+
 // ─── User ───
 export async function getProfile() {
   return fetchWithAuth('/user/profile');
@@ -77,22 +80,24 @@ export async function createBooking(bookingData) {
 export async function getAdminBookings(filters = {}) {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, val]) => {
-    if (val) params.append(key, val);
+    if (val !== undefined && val !== null && val !== '') params.append(key, val);
   });
   return fetchWithAuth(`/admin/bookings?${params.toString()}`);
 }
 
-export async function updateBookingStatus(bookingId, status) {
+export async function updateBookingStatus(bookingId, updates) {
+  // Accepts { status, payment_status } or just { status }
+  const body = typeof updates === 'string' ? { status: updates } : updates;
   return fetchWithAuth(`/admin/bookings/${bookingId}`, {
     method: 'PATCH',
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(body),
   });
 }
 
 export async function getAdminQueries(filters = {}) {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, val]) => {
-    if (val) params.append(key, val);
+    if (val !== undefined && val !== null && val !== '') params.append(key, val);
   });
   return fetchWithAuth(`/admin/queries?${params.toString()}`);
 }
@@ -102,4 +107,21 @@ export async function updateQueryStatus(queryId, status) {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });
+}
+
+// ─── Admin Stats ───
+export async function getAdminStatsSummary() {
+  return fetchWithAuth('/admin/stats/summary');
+}
+
+export async function getAdminStatsByMonth() {
+  return fetchWithAuth('/admin/stats/bookings-by-month');
+}
+
+export async function getAdminStatsByCabinType() {
+  return fetchWithAuth('/admin/stats/bookings-by-cabin-type');
+}
+
+export async function getAdminRecentActivity() {
+  return fetchWithAuth('/admin/stats/recent-activity');
 }

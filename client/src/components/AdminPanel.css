@@ -37,6 +37,9 @@
   align-items: center;
   gap: var(--space-2);
   transition: all var(--transition-fast);
+  cursor: pointer;
+  border: none;
+  background: none;
 }
 
 .admin-tab.active {
@@ -57,22 +60,148 @@
   color: var(--primary);
 }
 
-/* Filters */
-.admin-filters {
+/* ─── Search Bar ─── */
+.admin-search-bar {
+  margin-bottom: var(--space-4);
+}
+
+.admin-search-input-wrap {
   display: flex;
+  align-items: center;
   gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--white);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--transition-fast);
+}
+
+.admin-search-input-wrap:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(74, 124, 155, 0.1);
+}
+
+.admin-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: var(--fs-sm);
+  font-family: var(--font-body);
+  background: transparent;
+  color: var(--neutral-800);
+}
+
+.admin-search-input::placeholder {
+  color: var(--neutral-400);
+}
+
+.admin-search-clear {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: var(--neutral-200);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  font-size: var(--fs-xs);
+  color: var(--neutral-500);
+  transition: all var(--transition-fast);
+}
+
+.admin-search-clear:hover {
+  background: var(--neutral-300);
+}
+
+/* ─── Filter Bar ─── */
+.admin-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
   margin-bottom: var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  background: var(--neutral-50);
+  border-radius: var(--radius-md);
+}
+
+.admin-filter-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
-.admin-filters .form-control {
-  flex: 1;
-  min-width: 160px;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-sm);
+.admin-filter-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--neutral-500);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
 }
 
-/* Table */
+.admin-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 3px var(--space-3);
+  border-radius: var(--radius-full);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  background: var(--white);
+  border: 1px solid var(--neutral-200);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.admin-filter-chip:hover {
+  border-color: var(--primary);
+}
+
+.admin-filter-chip.active {
+  background: var(--primary);
+  color: var(--white);
+  border-color: var(--primary);
+}
+
+.admin-filter-chip input[type="checkbox"] {
+  display: none;
+}
+
+.admin-filter-date {
+  padding: 3px var(--space-2);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  font-family: var(--font-body);
+  background: var(--white);
+  color: var(--neutral-700);
+}
+
+.admin-filter-separator {
+  color: var(--neutral-400);
+  font-size: var(--fs-xs);
+}
+
+.admin-filter-clear {
+  padding: 3px var(--space-3);
+  border: 1px solid var(--error);
+  border-radius: var(--radius-full);
+  font-size: var(--fs-xs);
+  color: var(--error);
+  background: rgba(239, 68, 68, 0.05);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.admin-filter-clear:hover {
+  background: rgba(239, 68, 68, 0.15);
+}
+
+/* ─── Table ─── */
 .admin-table-wrapper {
   background: var(--white);
   border-radius: var(--radius-lg);
@@ -99,14 +228,43 @@
   white-space: nowrap;
 }
 
+.admin-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: color var(--transition-fast);
+}
+
+.admin-table th.sortable:hover {
+  color: var(--primary);
+}
+
+.sort-icon {
+  margin-left: var(--space-1);
+  font-size: 0.7rem;
+}
+
+.sort-icon.inactive {
+  color: var(--neutral-300);
+}
+
+.sort-icon.active {
+  color: var(--primary);
+  font-weight: 800;
+}
+
 .admin-table td {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--neutral-100);
-  vertical-align: top;
+  vertical-align: middle;
 }
 
-.admin-table tr:hover td {
-  background: var(--neutral-50);
+.admin-row-clickable {
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.admin-row-clickable:hover td {
+  background: rgba(74, 124, 155, 0.04);
 }
 
 .admin-customer {
@@ -120,21 +278,9 @@
   color: var(--neutral-500);
 }
 
-.admin-msg-cell {
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.admin-status-select {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--neutral-300);
-  border-radius: var(--radius-sm);
+.admin-date-range {
   font-size: var(--fs-xs);
-  font-weight: 600;
-  background: var(--white);
-  cursor: pointer;
+  white-space: nowrap;
 }
 
 .admin-empty {
@@ -143,13 +289,87 @@
   color: var(--neutral-500);
 }
 
-/* Responsive */
+/* Badge variants */
+.badge-sm {
+  font-size: 0.65rem !important;
+  padding: 1px 6px !important;
+}
+
+.badge-pending {
+  background: rgba(245, 158, 11, 0.1);
+  color: #d97706;
+}
+
+.badge-confirmed {
+  background: rgba(34, 197, 94, 0.1);
+  color: #16a34a;
+}
+
+.badge-completed {
+  background: rgba(74, 124, 155, 0.1);
+  color: #4A7C9B;
+}
+
+.badge-cancelled {
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+}
+
+.badge-new {
+  background: rgba(245, 158, 11, 0.1);
+  color: #d97706;
+}
+
+.badge-contacted {
+  background: rgba(34, 197, 94, 0.1);
+  color: #16a34a;
+}
+
+.badge-closed {
+  background: rgba(107, 114, 128, 0.1);
+  color: #6b7280;
+}
+
+.badge-paid {
+  background: rgba(34, 197, 94, 0.1);
+  color: #16a34a;
+}
+
+/* ─── Pagination ─── */
+.admin-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding: var(--space-4);
+}
+
+.admin-pagination-info {
+  font-size: var(--fs-sm);
+  color: var(--neutral-500);
+}
+
+/* ─── Responsive ─── */
 @media (max-width: 768px) {
-  .admin-filters {
+  .admin-filter-bar {
     flex-direction: column;
+    align-items: stretch;
   }
 
-  .admin-filters .form-control {
-    min-width: auto;
+  .admin-filter-group {
+    flex-wrap: wrap;
+  }
+
+  .admin-tabs {
+    width: 100%;
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-panel-header {
+    flex-direction: column;
+    gap: var(--space-3);
   }
 }

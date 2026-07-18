@@ -1,0 +1,264 @@
+/* ─── Booking Calendar Styles ─── */
+/* Overrides react-big-calendar defaults to match the design system */
+
+.booking-calendar {
+  margin-bottom: var(--space-8);
+}
+
+/* Controls */
+.cal-controls {
+  margin-bottom: var(--space-4);
+}
+
+.cal-cabin-select label {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--neutral-600);
+  margin-bottom: var(--space-2);
+}
+
+.cal-cabin-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.cal-chip {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  background: var(--neutral-100);
+  color: var(--neutral-600);
+  border: 1px solid var(--neutral-200);
+  transition: all var(--transition-fast);
+  cursor: pointer;
+}
+
+.cal-chip:hover {
+  background: var(--neutral-200);
+}
+
+.cal-chip.active {
+  background: var(--primary);
+  color: var(--white);
+  border-color: var(--primary);
+}
+
+/* Legend */
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--neutral-50);
+  border-radius: var(--radius-md);
+}
+
+.cal-legend-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--neutral-600);
+}
+
+.cal-legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.cal-legend-dot.available { background: rgba(34,197,94,0.3); border: 1px solid #22c55e; }
+.cal-legend-dot.pending   { background: rgba(245,158,11,0.3); border: 1px solid #f59e0b; }
+.cal-legend-dot.booked    { background: rgba(239,68,68,0.3); border: 1px solid #ef4444; }
+.cal-legend-dot.selected  { background: rgba(74,124,155,0.3); border: 1px solid var(--primary); }
+
+/* Calendar wrapper */
+.cal-wrapper {
+  position: relative;
+  background: var(--white);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--neutral-200);
+  overflow: hidden;
+}
+
+.cal-loading .rbc-calendar {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.cal-spinner-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255,255,255,0.5);
+}
+
+/* ─── react-big-calendar theme overrides ─── */
+
+.rbc-calendar {
+  font-family: var(--font-body);
+}
+
+.rbc-toolbar {
+  padding: var(--space-4);
+  margin-bottom: 0;
+  gap: var(--space-3);
+}
+
+.rbc-toolbar button {
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--neutral-300);
+  color: var(--neutral-700);
+  background: var(--white);
+  transition: all var(--transition-fast);
+}
+
+.rbc-toolbar button:hover {
+  background: var(--neutral-100);
+}
+
+.rbc-toolbar button.rbc-active {
+  background: var(--primary);
+  color: var(--white);
+  border-color: var(--primary);
+}
+
+.rbc-toolbar .rbc-toolbar-label {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--fs-lg);
+  color: var(--neutral-800);
+}
+
+.rbc-header {
+  padding: var(--space-2) var(--space-1);
+  font-weight: 600;
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--neutral-500);
+  border-bottom: 1px solid var(--neutral-200) !important;
+}
+
+.rbc-month-view {
+  border: none !important;
+}
+
+.rbc-month-row {
+  border-top: 1px solid var(--neutral-100) !important;
+}
+
+.rbc-day-bg {
+  border-left: 1px solid var(--neutral-100) !important;
+  transition: background 0.15s ease;
+}
+
+.rbc-day-bg:hover {
+  background: rgba(74,124,155,0.06) !important;
+}
+
+.rbc-date-cell {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-sm);
+  text-align: right;
+}
+
+.rbc-off-range-bg {
+  background: var(--neutral-50) !important;
+}
+
+.rbc-today {
+  background: rgba(74,124,155,0.08) !important;
+}
+
+.rbc-today .rbc-date-cell {
+  font-weight: 700;
+}
+
+/* Day availability colors */
+.cal-day-available {
+  background: rgba(34,197,94,0.08) !important;
+}
+
+.cal-day-pending {
+  background: rgba(245,158,11,0.12) !important;
+  cursor: not-allowed !important;
+}
+
+.cal-day-booked {
+  background: rgba(239,68,68,0.1) !important;
+  cursor: not-allowed !important;
+}
+
+.cal-day-past {
+  background: var(--neutral-50) !important;
+  opacity: 0.6;
+  cursor: not-allowed !important;
+}
+
+.cal-day-selected {
+  background: rgba(74,124,155,0.2) !important;
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+/* Selected range info */
+.cal-selected-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--primary-50);
+  border: 1px solid rgba(74,124,155,0.2);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  color: var(--neutral-700);
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .cal-cabin-chips {
+    flex-direction: column;
+  }
+
+  .cal-chip {
+    text-align: center;
+  }
+
+  .rbc-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+
+  .rbc-toolbar .rbc-toolbar-label {
+    text-align: center;
+    font-size: var(--fs-base);
+  }
+
+  .rbc-date-cell {
+    font-size: var(--fs-xs);
+    padding: 2px 4px;
+  }
+}
+
+@media (max-width: 375px) {
+  .rbc-header {
+    font-size: 0.6rem;
+    padding: 4px 2px;
+  }
+
+  .rbc-date-cell {
+    font-size: 0.65rem;
+  }
+}

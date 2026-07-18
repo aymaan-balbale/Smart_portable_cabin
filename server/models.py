@@ -31,17 +31,31 @@ class User(db.Model):
 
 
 class Booking(db.Model):
-    """Booking / appointment requests from authenticated users."""
+    """Booking / appointment requests from authenticated users.
+
+    Supports single-day and multi-day (date-range) bookings.
+    - Single-day: start_date == end_date
+    - Multi-day:  start_date < end_date
+    Conflict checks use the [start_date, end_date] range.
+    """
     __tablename__ = 'bookings'
 
     id = db.Column(db.Integer, primary_key=True)
     reference_id = db.Column(db.String(20), unique=True, nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     cabin_type = db.Column(db.String(50), nullable=False)
-    date = db.Column(db.Date, nullable=False)
-    time = db.Column(db.Time, nullable=False)
+
+    # Date range — for single-day bookings, end_date == start_date
+    start_date = db.Column(db.Date, nullable=False)
+    end_date = db.Column(db.Date, nullable=False)
+
+    # Time preference (optional — kept for backward compat)
+    time = db.Column(db.Time, nullable=True)
+
     purpose = db.Column(db.Text, nullable=True)
     status = db.Column(db.String(20), default='Pending')  # Pending → Confirmed → Completed / Cancelled
+    payment_status = db.Column(db.String(20), default='Pending')  # Pending / Paid
+
     status_updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
     created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
 
@@ -54,10 +68,14 @@ class Booking(db.Model):
             'user_email': self.user.email if self.user else None,
             'user_phone': self.user.phone if self.user else None,
             'cabin_type': self.cabin_type,
-            'date': self.date.isoformat() if self.date else None,
+            'start_date': self.start_date.isoformat() if self.start_date else None,
+            'end_date': self.end_date.isoformat() if self.end_date else None,
+            # Backward-compat alias
+            'date': self.start_date.isoformat() if self.start_date else None,
             'time': self.time.strftime('%H:%M') if self.time else None,
             'purpose': self.purpose,
             'status': self.status,
+            'payment_status': self.payment_status,
             'status_updated_at': self.status_updated_at.isoformat() if self.status_updated_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }

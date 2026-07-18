@@ -1,0 +1,219 @@
+/* ─── Booking Detail Modal Styles ─── */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  animation: fadeIn 0.15s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-content {
+  background: var(--white);
+  border-radius: var(--radius-xl);
+  max-width: 600px;
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-xl);
+  animation: slideUp 0.2s ease;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(16px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-6);
+  border-bottom: 1px solid var(--neutral-100);
+  position: sticky;
+  top: 0;
+  background: var(--white);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  z-index: 1;
+}
+
+.modal-header h3 {
+  font-family: var(--font-heading);
+  font-size: var(--fs-lg);
+  color: var(--primary);
+  margin-right: var(--space-3);
+  display: inline;
+}
+
+.modal-close {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--neutral-50);
+  border: none;
+  cursor: pointer;
+  color: var(--neutral-500);
+  transition: all var(--transition-fast);
+}
+
+.modal-close:hover {
+  background: var(--neutral-200);
+  color: var(--neutral-800);
+}
+
+.modal-body {
+  padding: var(--space-6);
+}
+
+.modal-section {
+  margin-bottom: var(--space-6);
+}
+
+.modal-section:last-child {
+  margin-bottom: 0;
+}
+
+.modal-section-title {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--neutral-500);
+  margin-bottom: var(--space-3);
+  font-weight: 600;
+}
+
+.modal-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.modal-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-sm);
+}
+
+.modal-detail-full {
+  grid-column: 1 / -1;
+}
+
+.modal-detail-label {
+  color: var(--neutral-400);
+  font-size: var(--fs-xs);
+}
+
+.modal-message {
+  padding: var(--space-4);
+  background: var(--neutral-50);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--neutral-700);
+  white-space: pre-wrap;
+}
+
+/* Timeline */
+.modal-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--neutral-200);
+}
+
+.modal-timeline-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  position: relative;
+  margin-left: calc(var(--space-4) * -1 - 5px);
+}
+
+.modal-timeline-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.modal-timeline-dot.created { background: var(--primary); }
+.modal-timeline-dot.confirmed { background: #22c55e; }
+.modal-timeline-dot.completed { background: #4A7C9B; }
+.modal-timeline-dot.cancelled { background: #ef4444; }
+.modal-timeline-dot.pending { background: #f59e0b; }
+
+.modal-timeline-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-sm);
+}
+
+.modal-timeline-date {
+  font-size: var(--fs-xs);
+  color: var(--neutral-400);
+}
+
+/* Update Actions */
+.modal-actions-section {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--neutral-200);
+}
+
+.modal-update-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.modal-update-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1;
+  min-width: 140px;
+}
+
+.modal-update-field label {
+  font-size: var(--fs-xs);
+  color: var(--neutral-500);
+  font-weight: 600;
+}
+
+.modal-update-field .form-control {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-sm);
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .modal-content {
+    max-height: 90vh;
+  }
+
+  .modal-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-update-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
